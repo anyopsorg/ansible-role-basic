@@ -1,0 +1,8 @@
+---
+timezone: "Asia/Tashkent"
+update_repo: true
+selinux_disable: true
+additional_packages:
+  - htop
+  - mc
+  - netcat
