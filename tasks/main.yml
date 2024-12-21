@@ -53,7 +53,7 @@
 
 - name: Set SELinux to permissive temporarily
   command: setenforce 0
-  when: selinux_status.stdout != "Permissive" and selinux_status.stdout != "Disabled" and selinux_disable
+  when: selinux_status.stdout != "Disabled" and selinux_disable
   tags: [selinux]
   
 - name: Disable SELinux permanently
@@ -81,7 +81,7 @@
 
 - name: Reboot the server if necessary
   reboot:
-  when: selinux_status.stdout != "Permissive" or reboot_required.stat.exists
+  when: reboot_required.stat.exists or selinux_change.changed
   tags: [reboot]
 
 - name: Wait for the instance to become available after reboot
