@@ -53,7 +53,7 @@
 
 - name: Set SELinux to permissive temporarily
   command: setenforce 0
-  when: selinux_status.stdout != "Disabled" and selinux_disable
+  when: selinux_status.stdout != "Disabled" and selinux_disable and ansible_os_family == "RedHat"
   tags: [selinux]
   
 - name: Disable SELinux permanently
