@@ -45,6 +45,36 @@
     name: "{{ additional_packages }}"
   tags: [packages]    
 
+- name: Change hostname with hostnamectl 
+  ansible.builtin.hostname:
+    name: "{{ infra_hostname }}"
+  tags: [hostname]
+
+- name: change /etc/hostname file
+  ansible.builtin.copy:
+    dest: /etc/hostname
+    content: "{{ infra_hostname }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  tags: [hostname]
+
+- name: replace /etc/hosts entry for hostname
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s+'
+    line: "127.0.1.1   {{ infra_hostname }}"
+    create: yes
+  tags: [hostname]
+
+- name: add infra_local_ip to /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^{{ infra_local_ip }}\s+'
+    line: "{{ infra_local_ip }}   {{ infra_hostname }}"
+    state: present
+  tags: [hostname]
+
 - name: Check current SELinux status
   command: getenforce
   register: selinux_status
