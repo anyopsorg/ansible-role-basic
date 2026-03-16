@@ -18,3 +18,10 @@ additional_packages:
 # motd_message: "Welcome to the server"
 # motd_who: "DevOps Team"
 # disable_dynamic_motd: false  # Set to true to disable Ubuntu's dynamic MOTD scripts
+
+# NTP / Time Sync Configuration
+# Provider options: "auto", "timesyncd", "chrony", "ntp"
+# "auto" = timesyncd on Debian, chrony on RedHat
+ntp_provider: "auto"
+ntp_servers: []         # e.g. ["172.23.3.4"]
+ntp_timezone: "{{ timezone }}"
