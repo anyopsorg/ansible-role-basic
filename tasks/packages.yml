@@ -1,0 +1,107 @@
+---
+# tasks file for basic-role
+- name: Update cache for Debian based os
+  ansible.builtin.apt:
+    update_cache: true
+  when: ansible_os_family == "Debian"
+
+- name: Comment out mirrorlist in CentOS repo files
+  ansible.builtin.shell: "sed -i 's/mirrorlist/#mirrorlist/g' /etc/yum.repos.d/CentOS-*"
+  when: ansible_distribution == "CentOS" and ansible_distribution_major_version == "8"
+
+- name: Update baseurl to vault.centos.org in CentOS repo files
+  ansible.builtin.shell: "sed -i 's|#baseurl=http://mirror.centos.org|baseurl=http://vault.centos.org|g' /etc/yum.repos.d/CentOS-*"
+  when: ansible_distribution == "CentOS" and ansible_distribution_major_version == "8"
+
+- name: Upgrade packages for Redhat based os
+  ansible.builtin.yum:
+    update_cache: true
+    name:
+      - "*"
+    state: latest
+  when: ansible_os_family == "RedHat" and update_repo
+
+- name: Upgrade packages for Debian based os
+  ansible.builtin.apt:
+    update_cache: true
+    name:
+      - "*"
+    state: latest
+  when: ansible_os_family == "Debian" and update_repo
+
+- name: Install epel
+  ansible.builtin.yum:
+    name:
+      - epel-release
+  when: ansible_os_family == "RedHat"
+  tags: [packages]
+
+- name: Install additional packages
+  ansible.builtin.package:
+    name: "{{ additional_packages }}"
+  tags: [packages]
+
+- name: Check current SELinux status
+  ansible.builtin.command: getenforce
+  register: selinux_status
+  when: ansible_os_family == "RedHat" and selinux_disable
+  changed_when: false
+  tags: [selinux]
+
+- name: Set SELinux to permissive temporarily
+  ansible.builtin.command: setenforce 0
+  when:
+    - selinux_status.stdout | default('Disabled') != "Disabled"
+    - selinux_disable
+    - ansible_os_family == "RedHat"
+  tags: [selinux]
+
+- name: Disable SELinux permanently
+  ansible.builtin.lineinfile:
+    path: /etc/selinux/config
+    regexp: '^SELINUX='
+    line: 'SELINUX=disabled'
+    state: present
+  when: ansible_os_family == "RedHat" and selinux_disable
+  register: selinux_change
+  tags: [selinux]
+
+- name: Notify user about reboot requirement
+  ansible.builtin.debug:
+    msg: "SELinux has been disabled permanently. A system reboot is required for changes to take full effect."
+  when: ansible_os_family == "RedHat" and selinux_disable
+  tags: [selinux]
+
+- name: Check if a reboot is required for SELinux change
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: reboot_required
+  when: ansible_os_family == "RedHat" and selinux_disable
+  tags: [selinux]
+
+- name: Reboot the server if necessary
+  ansible.builtin.reboot:
+  when:
+    - reboot_required.stat.exists | default(false)
+    - selinux_change.changed | default(false)
+  tags: [reboot]
+
+- name: Wait for SSH port to be available after reboot
+  ansible.builtin.wait_for:
+    port: "{{ ansible_port | default(22) }}"
+    host: "{{ inventory_hostname }}"
+    delay: 10
+    timeout: 300
+    state: started
+  when: selinux_disable
+  tags: [reboot]
+
+- name: Wait for the instance to become available after reboot
+  ansible.builtin.wait_for_connection:
+    timeout: 300
+  when: selinux_disable
+  tags: [reboot]
+
+- name: Perform post-reboot tasks
+  ansible.builtin.debug:
+    msg: "System is back online, continuing with other tasks."
