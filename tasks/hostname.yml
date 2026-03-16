@@ -1,0 +1,59 @@
+---
+- name: Change the hostname to our standard
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+  when:
+    ansible_fqdn != ansible_ssh_host
+  tags:
+    - hostname
+
+- name: Reboot the server
+  reboot:
+    msg: "Reboot initiated by Ansible"
+    reboot_timeout: 3600
+  when:
+    reboot is defined
+  tags:
+    - reboot
+
+- name: Wait for the server to become reachable
+  wait_for:
+    port: "{{ ansible_port | default(22) }}"
+    host: "{{ inventory_hostname }}"
+    delay: 10
+    timeout: 300
+    state: started
+  tags:
+    - wait
+
+- name: Poll for SSH service to be ready
+  wait_for:
+    port: "{{ ansible_port | default(22) }}"
+    host: "{{ inventory_hostname }}"
+    delay: 5
+    timeout: 20
+    state: started
+  register: ssh_check
+  until: ssh_check.elapsed < 20
+  retries: 60
+  delay: 10
+  tags:
+    - wait
+
+- name: Fix /etc/hosts removing the old hostname
+  tags:
+    - hosts
+  ansible.builtin.lineinfile:
+    state=present
+    dest=/etc/hosts
+    line="{{ infra_public_ip }} {{ inventory_hostname }} {{ ansible_hostname }}"
+    regexp="^{{ ansible_default_ipv4.address }}"
+  when:
+    ansible_fqdn != inventory_hostname
+
+- name: Validate ansible_fqdn == inventory_hostname
+  tags:
+    - validate
+  ansible.builtin.assert:
+    that:
+      ansible_fqdn == inventory_hostname

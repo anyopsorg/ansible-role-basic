@@ -1,0 +1,34 @@
+- name: Check if host entry exists
+  command: grep -q "{{ item.value }} {{ item.key }}" /etc/hosts
+  ignore_errors: true
+  register: check_host_entry
+  changed_when: false
+  failed_when: false
+  loop: "{{ (hosts_entries | default({})) | dict2items }}"
+  when: (hosts_entries | default({})) | length > 0
+
+- name: Log missing host entries
+  debug:
+    msg: "Host entry for {{ item.item.key }} with IP {{ item.item.value }} does not exist."
+  when:
+    - check_host_entry is defined
+    - item.rc != 0
+  loop: "{{ check_host_entry.results | default([]) }}"
+
+- name: Add entry to /etc/hosts if not exists
+  lineinfile:
+    path: /etc/hosts
+    line: "{{ item.item.value }} {{ item.item.key }}"
+    state: present
+  when:
+    - check_host_entry is defined
+    - item.rc != 0
+  loop: "{{ check_host_entry.results | default([]) }}"
+
+- name: Log host exists message
+  debug:
+    msg: "Host entry {{ item.item.value }} with IP {{ item.item.key }} already exists."
+  when:
+    - check_host_entry is defined
+    - item.rc == 0
+  loop: "{{ check_host_entry.results | default([]) }}"

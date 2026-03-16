@@ -1,0 +1,31 @@
+---
+# MOTD (Message of the Day) configuration
+# Works across Ubuntu, Debian, CentOS, RHEL, Oracle Linux, Rocky, AlmaLinux
+
+- name: Check if motd variables are defined
+  ansible.builtin.set_fact:
+    motd_enabled: "{{ motd_message is defined and motd_who is defined }}"
+
+- name: Place message of the day
+  ansible.builtin.template:
+    src: motd.j2
+    dest: /etc/motd
+    mode: '0644'
+    owner: root
+    group: root
+  when: motd_enabled | bool
+
+# Ubuntu/Debian specific: Disable dynamic MOTD scripts if needed
+- name: Disable Ubuntu dynamic MOTD scripts (optional)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    mode: '0644'
+  loop:
+    - /etc/update-motd.d/00-header
+    - /etc/update-motd.d/10-help-text
+    - /etc/update-motd.d/50-motd-news
+  when:
+    - motd_enabled | bool
+    - ansible_os_family == "Debian"
+    - disable_dynamic_motd | default(false) | bool
+  ignore_errors: yes
