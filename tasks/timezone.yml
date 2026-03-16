@@ -1,0 +1,121 @@
+---
+###########################################
+# Timezone and NTP Time Sync             #
+###########################################
+
+- name: Set timezone
+  community.general.timezone:
+    name: "{{ ntp_timezone }}"
+
+- name: Resolve NTP provider (auto mode)
+  ansible.builtin.set_fact:
+    _ntp_provider: >-
+      {%- if ntp_provider == 'auto' -%}
+        {%- if ansible_os_family in ['Debian', 'Ubuntu'] -%}timesyncd
+        {%- else -%}chrony{%- endif -%}
+      {%- else -%}{{ ntp_provider }}{%- endif -%}
+
+# ── NTP (ntpd) ──────────────────────────
+
+- name: Install ntp package
+  ansible.builtin.package:
+    name: ntp
+    state: present
+  when: _ntp_provider == 'ntp'
+
+- name: Configure ntp
+  ansible.builtin.template:
+    src: ntp.conf.j2
+    dest: /etc/ntp.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart ntp
+  when: _ntp_provider == 'ntp' and ntp_servers | length > 0
+
+- name: Enable and start ntp
+  ansible.builtin.service:
+    name: ntp
+    state: started
+    enabled: true
+  when: _ntp_provider == 'ntp'
+
+# ── Chrony ───────────────────────────────
+
+- name: Install chrony
+  ansible.builtin.package:
+    name: chrony
+    state: present
+  when: _ntp_provider == 'chrony'
+
+- name: Configure chrony
+  ansible.builtin.template:
+    src: chrony.conf.j2
+    dest: "{{ '/etc/chrony/chrony.conf' if ansible_os_family in ['Debian', 'Ubuntu'] else '/etc/chrony.conf' }}"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart chronyd
+  when: _ntp_provider == 'chrony' and ntp_servers | length > 0
+
+- name: Enable and start chronyd
+  ansible.builtin.service:
+    name: chronyd
+    state: started
+    enabled: true
+  when: _ntp_provider == 'chrony'
+
+# ── systemd-timesyncd ────────────────────
+
+- name: Install systemd-timesyncd
+  ansible.builtin.package:
+    name: systemd-timesyncd
+    state: present
+  when: _ntp_provider == 'timesyncd'
+
+- name: Configure systemd-timesyncd
+  ansible.builtin.template:
+    src: timesyncd.conf.j2
+    dest: /etc/systemd/timesyncd.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart systemd-timesyncd
+  when: _ntp_provider == 'timesyncd' and ntp_servers | length > 0
+
+- name: Enable and start systemd-timesyncd
+  ansible.builtin.service:
+    name: systemd-timesyncd
+    state: started
+    enabled: true
+  when: _ntp_provider == 'timesyncd'
+
+# ── Disable conflicting services ─────────
+
+- name: Stop and disable ntp (not selected)
+  ansible.builtin.service:
+    name: ntp
+    state: stopped
+    enabled: false
+  when: _ntp_provider != 'ntp'
+  failed_when: false
+
+- name: Stop and disable chronyd (not selected)
+  ansible.builtin.service:
+    name: chronyd
+    state: stopped
+    enabled: false
+  when: _ntp_provider != 'chrony'
+  failed_when: false
+
+- name: Stop and disable systemd-timesyncd (not selected)
+  ansible.builtin.service:
+    name: systemd-timesyncd
+    state: stopped
+    enabled: false
+  when: _ntp_provider != 'timesyncd'
+  failed_when: false
+
+- name: Enable NTP sync with timedatectl
+  ansible.builtin.command: timedatectl set-ntp true
+  changed_when: false

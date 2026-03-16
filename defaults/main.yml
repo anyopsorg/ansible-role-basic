@@ -6,3 +6,22 @@ additional_packages:
   - htop
   - mc
   - netcat
+
+# /etc/hosts entries (dict format: hostname -> IP)
+# hosts_entries:
+#   db-server-01: "10.0.1.10"
+#   app-server-01: "10.0.1.20"
+#   redis-01: "10.0.1.30"
+
+# MOTD Configuration
+# Set these variables to enable custom message of the day
+# motd_message: "Welcome to the server"
+# motd_who: "DevOps Team"
+# disable_dynamic_motd: false  # Set to true to disable Ubuntu's dynamic MOTD scripts
+
+# NTP / Time Sync Configuration
+# Provider options: "auto", "timesyncd", "chrony", "ntp"
+# "auto" = timesyncd on Debian, chrony on RedHat
+ntp_provider: "auto"
+ntp_servers: []         # e.g. ["172.23.3.4"]
+ntp_timezone: "{{ timezone }}"

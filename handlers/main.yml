@@ -1,2 +1,17 @@
 ---
 # handlers file for basic-role
+
+- name: Restart ntp
+  ansible.builtin.service:
+    name: ntp
+    state: restarted
+
+- name: Restart chronyd
+  ansible.builtin.service:
+    name: chronyd
+    state: restarted
+
+- name: Restart systemd-timesyncd
+  ansible.builtin.service:
+    name: systemd-timesyncd
+    state: restarted
